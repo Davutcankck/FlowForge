@@ -125,10 +125,53 @@ void main() {
       final result = layout.compute(model);
       final positions = result.nodeRects.values.map((r) => r.topLeft).toSet();
       expect(positions.length, model.nodes.length);
+      expect(result.nodeRects['n1']!.topLeft, const Offset(0, 0));
+      expect(result.nodeRects['n2']!.topLeft, const Offset(250, 0));
       expect(result.nodeRects['n3']!.topLeft, const Offset(500, -60));
-      expect(result.nodeRects['n4']!.topLeft, const Offset(500, 60));
+      expect(result.nodeRects['n4']!.topLeft, const Offset(500, 120));
       expect(result.nodeRects['n5']!.topLeft, const Offset(750, -120));
       expect(result.nodeRects['n6']!.topLeft, const Offset(750, 0));
+    });
+
+    test('tek çocuklu IF\'te (diğer dal boş) çocuk, IF ile aynı y değerindedir',
+        () {
+      final singleChildIf = WorkflowModel(
+        id: 'wf-single-if',
+        name: 'Single Child IF',
+        updatedAt: DateTime.utc(2026),
+        nodes: const [
+          WorkflowNode(
+            id: 'n1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: 'n2',
+            templateKey: 'if',
+            name: 'IF',
+            parameters: {},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: 'n3',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          WorkflowEdge(fromId: 'n1', toId: 'n2', outputIndex: 0),
+          WorkflowEdge(fromId: 'n2', toId: 'n3', outputIndex: 0),
+        ],
+      );
+
+      final result = layout.compute(singleChildIf);
+      expect(result.nodeRects['n1']!.topLeft, const Offset(0, 0));
+      expect(result.nodeRects['n2']!.topLeft, const Offset(250, 0));
+      expect(result.nodeRects['n3']!.topLeft, const Offset(500, 0));
     });
 
     test('döngülü (cycle) akışta sonsuz döngüye girmeden deterministik yerleşir',

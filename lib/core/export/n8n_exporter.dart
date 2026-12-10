@@ -1,5 +1,4 @@
 ﻿import 'dart:convert';
-import 'dart:math' as math;
 
 import '../catalog/node_catalog.dart';
 import '../layout/auto_layout.dart';
@@ -19,9 +18,11 @@ class N8nExporter {
   /// 2. Node adları deterministik olarak benzersizleştirilir; `connections`
   ///    düğüm ID'si ile değil, benzersiz düğüm adı ile anahtarlanır.
   /// 3. Pozisyonlar `node.position` yerine [LayoutResult.nodeRects] üzerinden okunur.
-  /// 4. Modelde `respondToWebhook` varsa `webhook` düğümlerine (kullanıcı elle
+  /// 4. `main` dış listesinin uzunluğu kaynak şablonun `outputs` sayısına eşittir
+  ///    (`IF = 2`, diğerleri `= 1`); boş çıkışlar `[]` olarak korunur.
+  /// 5. `edge.outputIndex` aralık dışındaysa [StateError] fırlatılır.
+  /// 6. Modelde `respondToWebhook` varsa `webhook` düğümlerine (kullanıcı elle
   ///    belirtmediyse) `responseMode: 'responseNode'` eklenir.
-  /// 5. `edge.outputIndex` indeks sırası boş çıkışlarda bile (`[[], [...]]`) korunur.
   Map<String, dynamic> toMap(
     WorkflowModel model, {
     LayoutResult? layout,
@@ -73,15 +74,20 @@ class N8nExporter {
       final outgoing = edgesBySource[node.id];
       if (outgoing == null || outgoing.isEmpty) continue;
 
-      final maxOutputIndex =
-          outgoing.map((e) => e.outputIndex).reduce(math.max);
+      final template = NodeCatalog.byKey(node.templateKey)!;
+      final slotCount = template.outputs;
       final mainOutputs = List<List<Map<String, dynamic>>>.generate(
-        maxOutputIndex + 1,
+        slotCount,
         (_) => <Map<String, dynamic>>[],
       );
 
       for (final edge in outgoing) {
-        if (edge.outputIndex < 0) continue;
+        if (edge.outputIndex < 0 || edge.outputIndex >= slotCount) {
+          throw StateError(
+            'outputIndex aralık dışında: ${edge.outputIndex} '
+            '(şablon "${template.key}" outputs: $slotCount)',
+          );
+        }
         mainOutputs[edge.outputIndex].add({
           'node': uniqueNames[edge.toId]!,
           'type': 'main',

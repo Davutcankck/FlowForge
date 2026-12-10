@@ -22,7 +22,7 @@ WorkflowModel _model({
 void main() {
   const validator = Validator();
 
-  group('Validator (V-01..V-05)', () {
+  group('Validator (V-01..V-07)', () {
     test('geçerli ve tüm zorunlu parametreleri dolu akışta 0 bulgu döner', () {
       final model = _model(
         nodes: const [
@@ -78,9 +78,96 @@ void main() {
       expect(issues.canExport, isFalse);
     });
 
-    test('V-02: tetikleyiciye bağlı olmayan düğüm Uyarı verir, devam edilebilir',
+    test(
+        'V-02: akışta başka node varken hiç edge\'i olmayan trigger Uyarı verir, devam edilebilir',
         () {
       final model = _model(
+        nodes: const [
+          WorkflowNode(
+            id: '1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {'path': 'my-hook'},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '2',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '3',
+            templateKey: 'schedule',
+            name: 'Schedule Trigger',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          WorkflowEdge(fromId: '1', toId: '2', outputIndex: 0),
+        ],
+      );
+
+      final issues = validator.validate(model);
+      expect(
+        issues.any(
+          (i) =>
+              i.code == 'V-02' &&
+              i.severity == ValidationSeverity.warning &&
+              i.nodeId == '3',
+        ),
+        isTrue,
+      );
+      expect(issues.canExport, isTrue);
+      expect(issues.requiresConfirmation, isTrue);
+    });
+
+    test(
+        'V-06: edge.outputIndex kaynak şablonun outputs sayısından büyük/eşit veya negatifse Hata verir',
+        () {
+      final model = _model(
+        nodes: const [
+          WorkflowNode(
+            id: '1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {'path': 'my-hook'},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '2',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          // webhook outputs = 1, outputIndex = 1 geçersiz
+          WorkflowEdge(fromId: '1', toId: '2', outputIndex: 1),
+        ],
+      );
+
+      final issues = validator.validate(model);
+      expect(
+        issues.any(
+          (i) =>
+              i.code == 'V-06' &&
+              i.severity == ValidationSeverity.error &&
+              i.nodeId == '1',
+        ),
+        isTrue,
+      );
+      expect(issues.hasErrors, isTrue);
+      expect(issues.canExport, isFalse);
+    });
+
+    test(
+        'V-07: trigger dışındaki düğümün gelen edge sayısı 0 (yetim) veya >1 (merge) ise Hata verir',
+        () {
+      final orphanNonTrigger = _model(
         nodes: const [
           WorkflowNode(
             id: '1',
@@ -100,18 +187,60 @@ void main() {
         edges: const [],
       );
 
-      final issues = validator.validate(model);
+      final orphanIssues = validator.validate(orphanNonTrigger);
       expect(
-        issues.any(
+        orphanIssues.any(
           (i) =>
-              i.code == 'V-02' &&
-              i.severity == ValidationSeverity.warning &&
+              i.code == 'V-07' &&
+              i.severity == ValidationSeverity.error &&
               i.nodeId == '2',
         ),
         isTrue,
       );
-      expect(issues.canExport, isTrue);
-      expect(issues.requiresConfirmation, isTrue);
+      expect(orphanIssues.canExport, isFalse);
+
+      final mergeModel = _model(
+        nodes: const [
+          WorkflowNode(
+            id: '1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {'path': 'my-hook'},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '2',
+            templateKey: 'if',
+            name: 'IF',
+            parameters: {},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '3',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          WorkflowEdge(fromId: '1', toId: '2', outputIndex: 0),
+          WorkflowEdge(fromId: '2', toId: '3', outputIndex: 0),
+          WorkflowEdge(fromId: '2', toId: '3', outputIndex: 1),
+        ],
+      );
+
+      final mergeIssues = validator.validate(mergeModel);
+      expect(
+        mergeIssues.any(
+          (i) =>
+              i.code == 'V-07' &&
+              i.severity == ValidationSeverity.error &&
+              i.nodeId == '3',
+        ),
+        isTrue,
+      );
+      expect(mergeIssues.canExport, isFalse);
     });
 
     test('V-03: döngü (cycle) varsa Hata döner ve dışa aktarma engellenir', () {

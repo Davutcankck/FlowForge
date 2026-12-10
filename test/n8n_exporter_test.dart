@@ -162,6 +162,79 @@ void main() {
       ]);
     });
 
+    test(
+        'SDD 5.3 Kural 4 & 7: IF düğümünde yalnızca true (0) bağlıysa da main uzunluğu 2 ([[...], []]) olur; sınır dışı outputIndex StateError fırlatır',
+        () {
+      final trueOnlyIf = WorkflowModel(
+        id: 'wf-if-true-only',
+        name: 'True Only IF',
+        updatedAt: DateTime.utc(2026),
+        nodes: const [
+          WorkflowNode(
+            id: '1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {'path': 'hook', 'httpMethod': 'POST'},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '2',
+            templateKey: 'if',
+            name: 'IF',
+            parameters: {},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '3',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          WorkflowEdge(fromId: '1', toId: '2', outputIndex: 0),
+          WorkflowEdge(fromId: '2', toId: '3', outputIndex: 0),
+        ],
+      );
+
+      final map = exporter.toMap(trueOnlyIf);
+      final connections = map['connections'] as Map<String, dynamic>;
+      final ifMain = connections['IF']['main'] as List<dynamic>;
+      expect(ifMain.length, 2);
+      expect(ifMain[0], [
+        {'node': 'Telegram', 'type': 'main', 'index': 0},
+      ]);
+      expect(ifMain[1], isEmpty);
+
+      final outOfRange = WorkflowModel(
+        id: 'wf-out-of-range',
+        name: 'Out Of Range',
+        updatedAt: DateTime.utc(2026),
+        nodes: const [
+          WorkflowNode(
+            id: '1',
+            templateKey: 'webhook',
+            name: 'Webhook',
+            parameters: {'path': 'hook'},
+            position: Offset.zero,
+          ),
+          WorkflowNode(
+            id: '2',
+            templateKey: 'telegram',
+            name: 'Telegram',
+            parameters: {},
+            position: Offset.zero,
+          ),
+        ],
+        edges: const [
+          WorkflowEdge(fromId: '1', toId: '2', outputIndex: 1),
+        ],
+      );
+
+      expect(() => exporter.toMap(outOfRange), throwsA(isA<StateError>()));
+    });
+
     test('pozisyonlar node.position yerine LayoutResult.nodeRects üzerinden [x, y] yazılır',
         () {
       final model = WorkflowModel(

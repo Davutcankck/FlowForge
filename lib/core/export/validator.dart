@@ -1,5 +1,3 @@
-import 'dart:collection';
-
 import 'package:flutter/foundation.dart';
 
 import '../catalog/node_catalog.dart';
@@ -9,7 +7,7 @@ import 'node_name_deduplicator.dart';
 
 /// Doğrulama bulgusunun ciddiyet seviyesi.
 enum ValidationSeverity {
-  /// Dışa aktarmayı engelleyen kritik hata (V-01, V-03).
+  /// Dışa aktarmayı engelleyen kritik hata (V-01, V-03, V-06, V-07).
   error,
 
   /// Kullanıcı onayı ile dışa aktarmaya izin veren uyarı (V-02, V-04).
@@ -67,7 +65,7 @@ extension ValidationIssuesX on List<ValidationIssue> {
   bool get requiresConfirmation => !hasErrors && hasWarnings;
 }
 
-/// Dışa aktarma öncesi akışı SDD 5.5 kurallarına (V-01..V-05) göre doğrular.
+/// Dışa aktarma öncesi akışı SDD 5.5 kurallarına (V-01..V-07) göre doğrular.
 class Validator {
   const Validator();
 
@@ -76,10 +74,12 @@ class Validator {
     final issues = <ValidationIssue>[];
 
     _checkTriggerExists(model, issues);
-    _checkDisconnectedNodes(model, issues);
+    _checkDisconnectedTriggers(model, issues);
     _checkCycles(model, issues);
     _checkRequiredParameters(model, issues);
     _checkUniqueNames(model, issues);
+    _checkEdgeOutputRanges(model, issues);
+    _checkIncomingEdgeCounts(model, issues);
 
     return List.unmodifiable(issues);
   }
@@ -102,72 +102,38 @@ class Validator {
     }
   }
 
-  /// V-02: Bağlantısız node olmamalı (Uyarı).
-  void _checkDisconnectedNodes(
+  /// V-02: Akışta başka node varken hiç edge'i olmayan trigger olmamalı (Uyarı).
+  /// Trigger dışı bağlantısız node'lar V-07 kapsamındadır.
+  void _checkDisconnectedTriggers(
     WorkflowModel model,
     List<ValidationIssue> issues,
   ) {
     if (model.nodes.length <= 1) return;
 
     final nodeIds = model.nodes.map((n) => n.id).toSet();
-    final outgoing = <String, List<String>>{};
     final connected = <String>{};
 
     for (final edge in model.edges) {
       if (!nodeIds.contains(edge.fromId) || !nodeIds.contains(edge.toId)) {
         continue;
       }
-      outgoing.putIfAbsent(edge.fromId, () => []).add(edge.toId);
       connected.add(edge.fromId);
       connected.add(edge.toId);
     }
 
-    final triggerIds = model.nodes
-        .where(
-          (n) => NodeCatalog.byKey(n.templateKey)?.category == NodeCategory.trigger,
-        )
-        .map((n) => n.id)
-        .toList();
-
-    if (triggerIds.isNotEmpty) {
-      final reachable = <String>{};
-      final queue = Queue<String>()..addAll(triggerIds);
-      reachable.addAll(triggerIds);
-
-      while (queue.isNotEmpty) {
-        final current = queue.removeFirst();
-        for (final next in outgoing[current] ?? const <String>[]) {
-          if (reachable.add(next)) {
-            queue.add(next);
-          }
-        }
-      }
-
-      for (final node in model.nodes) {
-        if (!reachable.contains(node.id)) {
-          issues.add(
-            ValidationIssue(
-              code: 'V-02',
-              severity: ValidationSeverity.warning,
-              nodeId: node.id,
-              message:
-                  '"${node.name}" düğümü tetikleyiciye bağlı değil (bağlantısız düğüm).',
-            ),
-          );
-        }
-      }
-    } else {
-      for (final node in model.nodes) {
-        if (!connected.contains(node.id)) {
-          issues.add(
-            ValidationIssue(
-              code: 'V-02',
-              severity: ValidationSeverity.warning,
-              nodeId: node.id,
-              message: '"${node.name}" düğümünün hiçbir bağlantısı yok.',
-            ),
-          );
-        }
+    for (final node in model.nodes) {
+      final isTrigger =
+          NodeCatalog.byKey(node.templateKey)?.category == NodeCategory.trigger;
+      if (isTrigger && !connected.contains(node.id)) {
+        issues.add(
+          ValidationIssue(
+            code: 'V-02',
+            severity: ValidationSeverity.warning,
+            nodeId: node.id,
+            message:
+                '"${node.name}" tetikleyicisinin hiçbir bağlantısı yok.',
+          ),
+        );
       }
     }
   }
@@ -239,8 +205,8 @@ class Validator {
 
       for (final key in requiredKeys) {
         final value = node.parameters[key];
-        final isMissing = value == null ||
-            (value is String && value.trim().isEmpty);
+        final isMissing =
+            value == null || (value is String && value.trim().isEmpty);
         if (isMissing) {
           issues.add(
             ValidationIssue(
@@ -269,6 +235,71 @@ class Validator {
             nodeId: node.id,
             message:
                 '"${node.name}" adı tekrarlandığı için dışa aktarmada "$uniqueName" olarak otomatik düzeltilecek.',
+          ),
+        );
+      }
+    }
+  }
+
+  /// V-06: Her edge'in outputIndex değeri kaynak şablonun outputs sayısından
+  /// küçük ve negatif olmayan bir tamsayı olmalı (Hata).
+  void _checkEdgeOutputRanges(
+    WorkflowModel model,
+    List<ValidationIssue> issues,
+  ) {
+    final nodeById = {for (final n in model.nodes) n.id: n};
+
+    for (final edge in model.edges) {
+      final src = nodeById[edge.fromId];
+      if (src == null || !nodeById.containsKey(edge.toId)) continue;
+
+      final outputs = NodeCatalog.byKey(src.templateKey)?.outputs ?? 1;
+      if (edge.outputIndex < 0 || edge.outputIndex >= outputs) {
+        issues.add(
+          ValidationIssue(
+            code: 'V-06',
+            severity: ValidationSeverity.error,
+            nodeId: src.id,
+            message:
+                '"${src.name}" düğümünden çıkan bağlantının çıkış indeksi (${edge.outputIndex}) izin verilen aralıkta (0..${outputs - 1}) değil.',
+          ),
+        );
+      }
+    }
+  }
+
+  /// V-07: Trigger dışındaki her node'un tam bir gelen edge'i olmalı (Hata).
+  void _checkIncomingEdgeCounts(
+    WorkflowModel model,
+    List<ValidationIssue> issues,
+  ) {
+    final nodeIds = model.nodes.map((n) => n.id).toSet();
+    final incomingCount = <String, int>{
+      for (final node in model.nodes) node.id: 0,
+    };
+
+    for (final edge in model.edges) {
+      if (!nodeIds.contains(edge.fromId) || !nodeIds.contains(edge.toId)) {
+        continue;
+      }
+      incomingCount[edge.toId] = (incomingCount[edge.toId] ?? 0) + 1;
+    }
+
+    for (final node in model.nodes) {
+      final isTrigger =
+          NodeCatalog.byKey(node.templateKey)?.category == NodeCategory.trigger;
+      if (isTrigger) continue;
+
+      final count = incomingCount[node.id] ?? 0;
+      if (count != 1) {
+        issues.add(
+          ValidationIssue(
+            code: 'V-07',
+            severity: ValidationSeverity.error,
+            nodeId: node.id,
+            message: count == 0
+                ? '"${node.name}" düğümüne gelen hiçbir bağlantı yok.'
+                : '"${node.name}" düğümüne birden fazla bağlantı ($count) geliyor (MVP\'de dal birleştirme desteklenmez).',
           ),
         );
       }

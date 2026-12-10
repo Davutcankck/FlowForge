@@ -8,8 +8,9 @@ import 'package:flowforge/features/wizard/flow_controller.dart';
 import 'fixtures/answer_key_helper.dart';
 import 'fixtures/scenarios.dart';
 
-Future<void> _pumpIfBranchPreview(
+Future<void> _pumpScenarioPreview(
   WidgetTester tester, {
+  required Scenario scenario,
   required Brightness brightness,
 }) async {
   tester.view.physicalSize = const Size(800, 1000);
@@ -28,7 +29,7 @@ Future<void> _pumpIfBranchPreview(
 
   final ctrl = container.read(flowControllerProvider.notifier);
   ctrl.startNewWorkflow();
-  for (final label in scenarioIfBranch.answers) {
+  for (final label in scenario.answers) {
     final opts = container.read(availableOptionsProvider);
     ctrl.answer(answerKey(opts, label));
   }
@@ -55,9 +56,28 @@ Future<void> _pumpIfBranchPreview(
 
 void main() {
   testWidgets(
+    'preview_linear_golden: lineer açık tema önizleme ekranı golden görselle eşleşir',
+    (tester) async {
+      await _pumpScenarioPreview(
+        tester,
+        scenario: scenarioLinear,
+        brightness: Brightness.light,
+      );
+      await expectLater(
+        find.byType(PreviewScreen),
+        matchesGoldenFile('goldens/preview_linear.png'),
+      );
+    },
+  );
+
+  testWidgets(
     'preview_golden: IF dallanmalı açık tema önizleme ekranı golden görselle eşleşir',
     (tester) async {
-      await _pumpIfBranchPreview(tester, brightness: Brightness.light);
+      await _pumpScenarioPreview(
+        tester,
+        scenario: scenarioIfBranch,
+        brightness: Brightness.light,
+      );
       await expectLater(
         find.byType(PreviewScreen),
         matchesGoldenFile('goldens/preview_if_branch.png'),
@@ -68,7 +88,11 @@ void main() {
   testWidgets(
     'preview_golden_dark: IF dallanmalı koyu tema önizleme ekranı golden görselle eşleşir',
     (tester) async {
-      await _pumpIfBranchPreview(tester, brightness: Brightness.dark);
+      await _pumpScenarioPreview(
+        tester,
+        scenario: scenarioIfBranch,
+        brightness: Brightness.dark,
+      );
       await expectLater(
         find.byType(PreviewScreen),
         matchesGoldenFile('goldens/preview_if_branch_dark.png'),

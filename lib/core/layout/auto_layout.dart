@@ -1,5 +1,4 @@
-﻿import 'dart:collection';
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'dart:ui';
 
 import '../catalog/node_catalog.dart';
@@ -36,7 +35,9 @@ class LayoutResult {
 /// Akış düğümlerini otomatik ve deterministik olarak konumlandırır (SDD 5.2).
 ///
 /// - Tüm düğümler (IF dahil) tek tip `140 x 60` boyutundadır.
-/// - `x = derinlik * 250`, `y = sıra * 120`, IF dallarında `true: -60`, `false: +60`.
+/// - `x = derinlik * 250`; her yaprak ayrı satır kaplar (`satır * 120`).
+/// - İç düğümün `y` değeri kendi alt ağacındaki ilk ve son yaprak satırının ortasıdır;
+///   ana ağaç kök `y = 0` olacak şekilde kaydırılır.
 /// - Döngülü (cycle) akışlarda `visited` koruması ile sonsuz döngüye girmez.
 /// - Bağlantısız (orphan) düğümler ana akışın altına deterministik yerleştirilir.
 class AutoLayout {
@@ -82,6 +83,10 @@ class AutoLayout {
       inDegree[edge.toId] = (inDegree[edge.toId] ?? 0) + 1;
     }
 
+    for (final edges in outgoing.values) {
+      edges.sort((a, b) => a.outputIndex.compareTo(b.outputIndex));
+    }
+
     final roots = <String>[];
     final rootSet = <String>{};
 
@@ -104,73 +109,79 @@ class AutoLayout {
 
     final visited = <String>{};
     final positions = <String, Offset>{};
-    final occupiedYByDepth = <int, Set<double>>{};
-    final slotCountByDepthAndOffset = <(int, double), int>{};
+    var isFirstComponent = true;
+    var maxPlacedY = 0.0;
 
-    void bfsFrom(String startId, double baseY) {
-      final queue = Queue<(String id, int depth, double branchOffset)>();
-      visited.add(startId);
-      queue.add((startId, 0, baseY));
+    void layoutComponent(String startId) {
+      var nextLeafRow = 0;
+      final compDepth = <String, int>{};
+      final compRawY = <String, double>{};
 
-      while (queue.isNotEmpty) {
-        final (nodeId, depth, branchOffset) = queue.removeFirst();
-        final node = nodeById[nodeId]!;
-
-        final slotKey = (depth, branchOffset);
-        final rank = slotCountByDepthAndOffset[slotKey] ?? 0;
-        slotCountByDepthAndOffset[slotKey] = rank + 1;
-
-        var y = branchOffset + rank * ySpacing;
-        final occupied = occupiedYByDepth.putIfAbsent(depth, () => <double>{});
-        while (occupied.contains(y)) {
-          y += ySpacing;
-        }
-        occupied.add(y);
-
-        positions[nodeId] = Offset(depth * xSpacing, y);
-
+      (double, double) dfs(String nodeId, int depth) {
+        compDepth[nodeId] = depth;
         final edges = outgoing[nodeId] ?? const <WorkflowEdge>[];
+
+        var hasChild = false;
+        var firstLeafY = 0.0;
+        var lastLeafY = 0.0;
+
         for (final edge in edges) {
-          if (visited.contains(edge.toId)) continue;
-          visited.add(edge.toId);
-
-          double nextBranchOffset = branchOffset;
-          if (node.templateKey == 'if') {
-            if (edge.outputIndex == 0) {
-              nextBranchOffset = branchOffset - ifBranchOffset;
-            } else if (edge.outputIndex == 1) {
-              nextBranchOffset = branchOffset + ifBranchOffset;
-            }
+          if (!visited.add(edge.toId)) continue;
+          final (childFirst, childLast) = dfs(edge.toId, depth + 1);
+          if (!hasChild) {
+            firstLeafY = childFirst;
+            hasChild = true;
           }
+          lastLeafY = childLast;
+        }
 
-          queue.add((edge.toId, depth + 1, nextBranchOffset));
+        if (!hasChild) {
+          final leafY = nextLeafRow * ySpacing;
+          nextLeafRow++;
+          compRawY[nodeId] = leafY;
+          return (leafY, leafY);
+        }
+
+        final centerY = (firstLeafY + lastLeafY) / 2.0;
+        compRawY[nodeId] = centerY;
+        return (firstLeafY, lastLeafY);
+      }
+
+      visited.add(startId);
+      dfs(startId, 0);
+
+      final rootRawY = compRawY[startId] ?? 0.0;
+      double shiftY;
+      if (isFirstComponent) {
+        // Ana bileşende kök düğüm y = 0 olacak şekilde kaydırılır (SDD 5.2).
+        shiftY = -rootRawY;
+        isFirstComponent = false;
+      } else {
+        final compMinRawY = compRawY.values.reduce(math.min);
+        final targetMinY = maxPlacedY + ySpacing;
+        shiftY = targetMinY - compMinRawY;
+      }
+
+      for (final entry in compRawY.entries) {
+        final id = entry.key;
+        final x = (compDepth[id] ?? 0) * xSpacing;
+        final y = entry.value + shiftY;
+        positions[id] = Offset(x, y);
+        if (y > maxPlacedY) {
+          maxPlacedY = y;
         }
       }
     }
 
     for (final rootId in roots) {
       if (!visited.contains(rootId)) {
-        bfsFrom(rootId, 0.0);
+        layoutComponent(rootId);
       }
     }
 
-    var maxY = 0.0;
-    for (final pos in positions.values) {
-      if (pos.dy > maxY) {
-        maxY = pos.dy;
-      }
-    }
-
-    var orphanBaseY = positions.isEmpty ? 0.0 : maxY + ySpacing;
     for (final node in model.nodes) {
       if (!visited.contains(node.id)) {
-        bfsFrom(node.id, orphanBaseY);
-        for (final pos in positions.values) {
-          if (pos.dy > maxY) {
-            maxY = pos.dy;
-          }
-        }
-        orphanBaseY = maxY + ySpacing;
+        layoutComponent(node.id);
       }
     }
 

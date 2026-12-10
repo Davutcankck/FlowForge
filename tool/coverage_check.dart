@@ -20,6 +20,7 @@ void main() {
     'lib/core/questions/',
     'lib/core/layout/',
     'lib/core/export/',
+    'lib/core/ai/',
     'lib/services/',
   ];
 
