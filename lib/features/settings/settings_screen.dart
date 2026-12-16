@@ -2,18 +2,69 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../prompt/model_download_screen.dart';
+import '../prompt/prompt_controller.dart';
 import '../wizard/flow_controller.dart';
 import 'settings_controller.dart';
 
-/// Dil (TR/EN) ve tema (Sistem/Açık/Koyu) ayarları ekranı (SDD 6.1, FR-12).
+/// Dil (TR/EN), tema (Sistem/Açık/Koyu) ve cihaz içi model yönetimi ekranı (SDD 6.1, FR-12).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _confirmDeleteModel(
+    BuildContext context,
+    WidgetRef ref,
+    AppLang lang,
+  ) async {
+    final modelState = ref.read(localModelStateProvider);
+    final descriptor = modelState.descriptor;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(AppStrings.lookup('settings.modelDeleteTitle', lang)),
+          content: Text(
+            AppStrings.format(
+              'settings.modelDeleteBody',
+              lang,
+              {
+                'name': descriptor.displayName,
+                'size': descriptor.sizeMbLabel,
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(AppStrings.lookup('common.cancel', lang)),
+            ),
+            FilledButton(
+              key: const Key('confirm_delete_model_dialog_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(AppStrings.lookup('common.delete', lang)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await ref.read(localModelStateProvider.notifier).deleteModel();
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
     final lang = ref.watch(appLangProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
+    final modelState = ref.watch(localModelStateProvider);
+    final descriptor = modelState.descriptor;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -80,6 +131,74 @@ class SettingsScreen extends ConsumerWidget {
               onSelectionChanged: (selection) {
                 controller.setThemeMode(selection.first);
               },
+            ),
+            const SizedBox(height: 28),
+            Text(
+              AppStrings.lookup('settings.modelSectionTitle', lang),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              elevation: 0,
+              color: colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Icon(
+                  modelState.isReady
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.memory_rounded,
+                  color: colorScheme.primary,
+                ),
+                title: Text(
+                  descriptor.displayName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  AppStrings.format(
+                    modelState.isReady
+                        ? 'settings.modelStatusReady'
+                        : 'settings.modelStatusNotInstalled',
+                    lang,
+                    {
+                      'size': descriptor.sizeMbLabel,
+                      'license': descriptor.licenseId,
+                    },
+                  ),
+                ),
+                trailing: modelState.isReady
+                    ? TextButton(
+                        key: const Key('settings_delete_model_button'),
+                        onPressed: () =>
+                            _confirmDeleteModel(context, ref, lang),
+                        child: Text(
+                          AppStrings.lookup('settings.modelDeleteButton', lang),
+                          style: TextStyle(color: colorScheme.error),
+                        ),
+                      )
+                    : TextButton(
+                        key: const Key('settings_download_model_button'),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ModelDownloadScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          AppStrings.lookup('prompt.openDownloadButton', lang),
+                        ),
+                      ),
+              ),
             ),
           ],
         ),

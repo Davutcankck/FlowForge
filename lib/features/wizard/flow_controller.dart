@@ -54,6 +54,11 @@ class FlowController extends Notifier<FlowState> {
     );
   }
 
+  /// [FlowPlanner] tarafından üretilen tam veya kısmi (sihirbaz yedeği) durumu yükler (FR-13, FR-17).
+  void loadPlannedState(FlowState plannedState) {
+    state = plannedState;
+  }
+
   /// Aktif soruda verilen seçeneği uygular (FR-03).
   void answer(int optionIndex) {
     state = _engine.answer(state, optionIndex);

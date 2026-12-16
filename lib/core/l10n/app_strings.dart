@@ -439,6 +439,159 @@ abstract final class AppStrings {
       AppLang.tr: 'Koyu',
       AppLang.en: 'Dark',
     },
+
+    // Faz 8 — Yazarak Kur & Cihaz İçi Model Yönetimi
+    'saved.writePrompt': {
+      AppLang.tr: 'Yazarak Kur (Cihaz İçi AI)',
+      AppLang.en: 'Build by Writing (On-Device AI)',
+    },
+    'prompt.title': {
+      AppLang.tr: 'Yazarak Kur',
+      AppLang.en: 'Build by Writing',
+    },
+    'prompt.subtitle': {
+      AppLang.tr:
+          'Otomasyon fikrinizi düz cümleyle yazın; cihaz içi model akış taslağını hazırlasın.',
+      AppLang.en:
+          'Describe your automation in plain language; the on-device model will draft the workflow.',
+    },
+    'prompt.inputLabel': {
+      AppLang.tr: 'Otomasyon isteğiniz',
+      AppLang.en: 'Your automation request',
+    },
+    'prompt.inputHint': {
+      AppLang.tr:
+          'Örn: Webhook gelince bir HTTP isteği gönder ve sonucu Telegram ile bildir.',
+      AppLang.en:
+          'E.g., When a webhook arrives, send an HTTP request and notify via Telegram.',
+    },
+    'prompt.generateButton': {
+      AppLang.tr: 'Akışı Oluştur',
+      AppLang.en: 'Generate Workflow',
+    },
+    'prompt.generating': {
+      AppLang.tr: 'Akış adımları planlanıyor...',
+      AppLang.en: 'Planning workflow steps...',
+    },
+    'prompt.useWizardButton': {
+      AppLang.tr: 'Soru Sihirbazıyla Kur',
+      AppLang.en: 'Use Question Wizard',
+    },
+    'prompt.modelReadyBadge': {
+      AppLang.tr: 'Cihaz içi model hazır ({name})',
+      AppLang.en: 'On-device model ready ({name})',
+    },
+    'prompt.modelMissingBadge': {
+      AppLang.tr: 'Cihaz içi model henüz indirilmedi ({size} MB)',
+      AppLang.en: 'On-device model not downloaded yet ({size} MB)',
+    },
+    'prompt.openDownloadButton': {
+      AppLang.tr: 'Modeli İndir',
+      AppLang.en: 'Download Model',
+    },
+    'prompt.emptyError': {
+      AppLang.tr: 'Lütfen önce otomasyon isteğinizi yazın.',
+      AppLang.en: 'Please type your automation request first.',
+    },
+    'prompt.fallbackSnack': {
+      AppLang.tr:
+          'Cihaz içi model isteği tamamlayamadı; soru sihirbazı ile devam edebilirsiniz.',
+      AppLang.en:
+          'The on-device model could not finish planning; continuing with the question wizard.',
+    },
+    'model.downloadTitle': {
+      AppLang.tr: 'Cihaz İçi Dil Modeli İndirme',
+      AppLang.en: 'Download On-Device Language Model',
+    },
+    'model.rationaleTitle': {
+      AppLang.tr: 'Neden İndiriliyor?',
+      AppLang.en: 'Why Download This Model?',
+    },
+    'model.rationaleBody': {
+      AppLang.tr:
+          'Bu küçük dil modeli yazdığınız doğal dil cümlelerini tamamen telefonunuzun içinde, hiçbir sunucuya veri göndermeden ve internet gerektirmeden akış adımlarına çevirir.',
+      AppLang.en:
+          'This compact language model translates your natural-language requests into workflow steps entirely on your device, offline and without sending data to any server.',
+    },
+    'model.sizeLabel': {
+      AppLang.tr: 'İndirme Boyutu',
+      AppLang.en: 'Download Size',
+    },
+    'model.licenseLabel': {
+      AppLang.tr: 'Lisans',
+      AppLang.en: 'License',
+    },
+    'model.wifiNotice': {
+      AppLang.tr:
+          'Dosya boyutu ({size} MB) nedeniyle Wi-Fi bağlantısı üzerinden indirmeniz önerilir. Açık onayınız olmadan hiçbir ağ isteği başlatılmaz.',
+      AppLang.en:
+          'Due to the file size ({size} MB), downloading over Wi-Fi is recommended. No network request starts without your explicit approval.',
+    },
+    'model.confirmDownloadButton': {
+      AppLang.tr: 'Onayla ve İndir ({size} MB)',
+      AppLang.en: 'Approve & Download ({size} MB)',
+    },
+    'model.cancelDownloadButton': {
+      AppLang.tr: 'İndirmeyi İptal Et',
+      AppLang.en: 'Cancel Download',
+    },
+    'model.skipToWizardButton': {
+      AppLang.tr: 'İndirmeden Soru Sihirbazıyla Devam Et',
+      AppLang.en: 'Skip & Continue with Question Wizard',
+    },
+    'model.downloadingStatus': {
+      AppLang.tr:
+          'İndiriliyor ve SHA-256 doğrulanıyor: %{percent} ({done} / {total} MB)',
+      AppLang.en:
+          'Downloading & verifying SHA-256: {percent}% ({done} / {total} MB)',
+    },
+    'model.readyStatus': {
+      AppLang.tr: 'Model doğrulandı ve kullanıma hazır.',
+      AppLang.en: 'Model verified and ready to use.',
+    },
+    'model.errorInsufficientDisk': {
+      AppLang.tr:
+          'Cihazda yeterli boş depolama alanı yok (en az {required} MB gerekli).',
+      AppLang.en:
+          'Insufficient free storage space on device (at least {required} MB required).',
+    },
+    'model.errorHashMismatch': {
+      AppLang.tr:
+          'İndirilen dosyanın SHA-256 bütünlük doğrulaması başarısız oldu; güvenlik için dosya silindi.',
+      AppLang.en:
+          'SHA-256 integrity verification failed for the downloaded file; the file was deleted for safety.',
+    },
+    'model.errorNetwork': {
+      AppLang.tr: 'Model indirme sırasında ağ veya dosya hatası oluştu.',
+      AppLang.en:
+          'A network or file error occurred while downloading the model.',
+    },
+    'settings.modelSectionTitle': {
+      AppLang.tr: 'Cihaz İçi Dil Modeli',
+      AppLang.en: 'On-Device Language Model',
+    },
+    'settings.modelStatusReady': {
+      AppLang.tr: 'Yüklü ({size} MB · {license})',
+      AppLang.en: 'Installed ({size} MB · {license})',
+    },
+    'settings.modelStatusNotInstalled': {
+      AppLang.tr: 'İndirilmedi ({size} MB · {license})',
+      AppLang.en: 'Not downloaded ({size} MB · {license})',
+    },
+    'settings.modelDeleteButton': {
+      AppLang.tr: 'Modeli Sil',
+      AppLang.en: 'Delete Model',
+    },
+    'settings.modelDeleteTitle': {
+      AppLang.tr: 'Dil Modeli Silinsin mi?',
+      AppLang.en: 'Delete Language Model?',
+    },
+    'settings.modelDeleteBody': {
+      AppLang.tr:
+          '{name} modeli cihazdan silinecek ({size} MB alan açılır). Soru sihirbazı çalışmaya devam eder.',
+      AppLang.en:
+          '{name} will be removed from this device (frees {size} MB). The question wizard will continue to work.',
+    },
   };
 
   /// Katalogda tanımlı tüm çeviri anahtarları.

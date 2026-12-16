@@ -54,6 +54,16 @@ dependencies:
   # XML generation for .drawio export
   xml: ^6.5.0
 
+  # On-device LLM inference via MediaPipe .task engine (Faz 8)
+  flutter_edge_ai: ^2.8.0
+  flutter_edge_ai_mediapipe: ^1.3.1
+
+  # HTTP client for streaming model download & n8n REST API (Faz 8 & 11)
+  http: ^1.6.0
+
+  # Streaming SHA-256 verification for downloaded model files (Faz 8)
+  crypto: ^3.0.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -69,10 +79,15 @@ dev_dependencies:
   test: ^1.26.0
 
 dependency_overrides:
-  # path_provider_android 2.3.x JNI köprüsü Android API 37'de Context
-  # ClassNotFoundException fırlattığı için kararlı Pigeon/MethodChannel
-  # sürümüne sabitlendi.
+  # Gerekçe: path_provider_android >=2.3.0 ve shared_preferences_android >=2.5.0
+  # sürümleri MethodChannel/Pigeon yerine package:jni köprüsüne geçmiştir;
+  # Android API 37 hedefinde erken başlatmada Context ClassNotFoundException
+  # fırlatarak yerel depolamayı düşürmektedir.
+  # Kaldırma koşulu: upstream flutter/packages içinde package:jni Android API 37+
+  # sınıf yükleyici hatası giderilip yeni kararlı sürümler yayınlandığında ve
+  # API 37 ortamında doğrulandığında her iki override birlikte kaldırılacaktır.
   path_provider_android: 2.2.22
+  shared_preferences_android: 2.4.28
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

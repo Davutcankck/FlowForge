@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/workflow_model.dart';
 import '../preview/preview_screen.dart';
+import '../prompt/prompt_screen.dart';
 import '../settings/settings_controller.dart';
 import '../settings/settings_screen.dart';
 import '../wizard/flow_controller.dart';
@@ -127,6 +128,12 @@ class SavedWorkflowsScreen extends ConsumerWidget {
     ref.read(flowControllerProvider.notifier).startNewWorkflow();
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const WizardScreen()),
+    );
+  }
+
+  void _openPromptScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PromptScreen()),
     );
   }
 
@@ -367,14 +374,29 @@ class SavedWorkflowsScreen extends ConsumerWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: FilledButton.icon(
-                key: const Key('start_new_workflow_button'),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(AppStrings.lookup('saved.startNew', lang)),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                ),
-                onPressed: () => _startNew(context, ref),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('open_prompt_screen_button'),
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: Text(AppStrings.lookup('saved.writePrompt', lang)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () => _openPromptScreen(context),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    key: const Key('start_new_workflow_button'),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(AppStrings.lookup('saved.startNew', lang)),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                    onPressed: () => _startNew(context, ref),
+                  ),
+                ],
               ),
             ),
           ],
