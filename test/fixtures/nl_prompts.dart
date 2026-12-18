@@ -2,6 +2,9 @@ import 'package:flowforge/core/l10n/app_strings.dart';
 
 import 'scenarios.dart';
 
+export 'package:flowforge/core/ai/eval_dataset.dart';
+export 'package:flowforge/core/ai/eval_models.dart';
+
 /// Doğal dil isteği ile beklenen [Scenario] ve çıkarılacak parametre eşlemesi (SDD 14.7).
 class NlPromptCase {
   const NlPromptCase({

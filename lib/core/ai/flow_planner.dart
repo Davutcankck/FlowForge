@@ -81,6 +81,7 @@ class FlowPlanResult {
     this.fellBackToStepByStep = false,
     this.appliedOneShotSteps = 0,
     this.repairCount = 0,
+    this.groundingDroppedCount = 0,
     List<ValidationIssue> validationIssues = const <ValidationIssue>[],
     Map<String, Map<String, dynamic>> extractedParamsByNodeId =
         const <String, Map<String, dynamic>>{},
@@ -101,6 +102,7 @@ class FlowPlanResult {
   final bool fellBackToStepByStep;
   final int appliedOneShotSteps;
   final int repairCount;
+  final int groundingDroppedCount;
   final List<ValidationIssue> validationIssues;
   final Map<String, Map<String, dynamic>> extractedParamsByNodeId;
 
@@ -671,6 +673,7 @@ class FlowPlanner {
     var llmCallCount = llmCallsSoFar;
     var retryCount = retriesSoFar;
     var repairCount = 0;
+    var groundingDroppedCount = 0;
     final extractedParamsByNodeId = <String, Map<String, dynamic>>{};
 
     // 1. İlk parametre çıkarma geçişi (FR-15)
@@ -693,11 +696,14 @@ class FlowPlanner {
           modeUsed: modeUsed,
           fellBackToStepByStep: fellBackToStepByStep,
           appliedOneShotSteps: appliedOneShotSteps,
+          groundingDroppedCount:
+              groundingDroppedCount + passResult.groundingDropped,
           failureReason: 'Planlama iptal edildi.',
         );
       }
       state = passResult.state;
       llmCallCount += passResult.llmCalls;
+      groundingDroppedCount += passResult.groundingDropped;
     }
 
     var issues = validator.validate(state.effectiveModel);
@@ -748,7 +754,7 @@ class FlowPlanner {
           ];
           if (missingAllowed.isEmpty) continue;
 
-          final retryExtract = await paramExtractor.extractForTemplate(
+          final retryExtract = await paramExtractor.extractForTemplateWithReport(
             client: client,
             templateKey: effectiveNode.templateKey,
             userRequest: userRequest,
@@ -759,6 +765,7 @@ class FlowPlanner {
           if (retryExtract.calledLlm) {
             llmCallCount++;
           }
+          groundingDroppedCount += retryExtract.droppedByGroundingKeys.length;
           if (retryExtract.params.isNotEmpty) {
             state =
                 engine.updateParams(state, effectiveNode.id, retryExtract.params);
@@ -874,6 +881,7 @@ class FlowPlanner {
         }
         state = passResult.state;
         llmCallCount += passResult.llmCalls;
+        groundingDroppedCount += passResult.groundingDropped;
       }
 
       issues = validator.validate(state.effectiveModel);
@@ -892,6 +900,7 @@ class FlowPlanner {
         fellBackToStepByStep: fellBackToStepByStep,
         appliedOneShotSteps: appliedOneShotSteps,
         repairCount: repairCount,
+        groundingDroppedCount: groundingDroppedCount,
         validationIssues: issues,
         extractedParamsByNodeId: extractedParamsByNodeId,
         failureReason:
@@ -909,12 +918,13 @@ class FlowPlanner {
       fellBackToStepByStep: fellBackToStepByStep,
       appliedOneShotSteps: appliedOneShotSteps,
       repairCount: repairCount,
+      groundingDroppedCount: groundingDroppedCount,
       validationIssues: issues,
       extractedParamsByNodeId: extractedParamsByNodeId,
     );
   }
 
-  Future<({FlowState state, int llmCalls, bool cancelled})>
+  Future<({FlowState state, int llmCalls, int groundingDropped, bool cancelled})>
       _extractParamsForNodes({
     required FlowState state,
     required String userRequest,
@@ -925,13 +935,19 @@ class FlowPlanner {
   }) async {
     var currentState = state;
     var calls = 0;
+    var groundingDropped = 0;
 
     for (final node in currentState.model.nodes) {
       final allowed = paramExtractor.allowedKeysForTemplate(node.templateKey);
       if (allowed.isEmpty) continue;
 
       if (cancellationToken?.isCancelled ?? false) {
-        return (state: currentState, llmCalls: calls, cancelled: true);
+        return (
+          state: currentState,
+          llmCalls: calls,
+          groundingDropped: groundingDropped,
+          cancelled: true,
+        );
       }
 
       onProgress?.call(
@@ -941,7 +957,7 @@ class FlowPlanner {
         ),
       );
 
-      final res = await paramExtractor.extractForTemplate(
+      final res = await paramExtractor.extractForTemplateWithReport(
         client: client,
         templateKey: node.templateKey,
         userRequest: userRequest,
@@ -950,8 +966,14 @@ class FlowPlanner {
       if (res.calledLlm) {
         calls++;
       }
+      groundingDropped += res.droppedByGroundingKeys.length;
       if (cancellationToken?.isCancelled ?? false) {
-        return (state: currentState, llmCalls: calls, cancelled: true);
+        return (
+          state: currentState,
+          llmCalls: calls,
+          groundingDropped: groundingDropped,
+          cancelled: true,
+        );
       }
 
       if (res.params.isNotEmpty) {
@@ -960,7 +982,12 @@ class FlowPlanner {
       }
     }
 
-    return (state: currentState, llmCalls: calls, cancelled: false);
+    return (
+      state: currentState,
+      llmCalls: calls,
+      groundingDropped: groundingDropped,
+      cancelled: false,
+    );
   }
 
   bool _isParamMissing(Object? val) {

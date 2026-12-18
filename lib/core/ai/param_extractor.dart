@@ -45,9 +45,10 @@ class ParamExtractor {
     return List<String>.unmodifiable(template.paramKeys);
   }
 
-  /// Ham model çıktısından izinli, güvenli ve grounded parametreleri ayıklar.
-  /// Bozuk çıktıda asla istisna fırlatmaz; geçerli alan yoksa `{}` döner.
-  Map<String, dynamic> extractFromRaw({
+  /// Ham model çıktısından izinli, güvenli ve grounded parametreleri ve
+  /// grounding aşamasında elenen anahtarların raporunu döndürür (Faz 10 c).
+  ({Map<String, dynamic> params, List<String> droppedByGroundingKeys})
+      extractWithReport({
     required String rawResponse,
     required String templateKey,
     required String userRequest,
@@ -55,7 +56,10 @@ class ParamExtractor {
   }) {
     final templateKeys = allowedKeysForTemplate(templateKey);
     if (templateKeys.isEmpty) {
-      return const <String, dynamic>{};
+      return (
+        params: const <String, dynamic>{},
+        droppedByGroundingKeys: const <String>[],
+      );
     }
 
     final allowedSet = templateKeys.toSet();
@@ -63,16 +67,23 @@ class ParamExtractor {
       allowedSet.retainAll(restrictToKeys.toSet());
     }
     if (allowedSet.isEmpty) {
-      return const <String, dynamic>{};
+      return (
+        params: const <String, dynamic>{},
+        droppedByGroundingKeys: const <String>[],
+      );
     }
 
     final decodedMap = _tryParseJsonObject(rawResponse);
     if (decodedMap == null || decodedMap.isEmpty) {
-      return const <String, dynamic>{};
+      return (
+        params: const <String, dynamic>{},
+        droppedByGroundingKeys: const <String>[],
+      );
     }
 
     final normalizedRequest = _normalizeForGrounding(userRequest);
     final sanitized = <String, dynamic>{};
+    final droppedByGrounding = <String>[];
 
     for (final entry in decodedMap.entries) {
       final key = entry.key;
@@ -86,9 +97,11 @@ class ParamExtractor {
       }
 
       if (key == 'url') {
-        final validUrl = _validateAndGroundUrl(rawValue, normalizedRequest);
-        if (validUrl != null) {
-          sanitized['url'] = validUrl;
+        final result = _validateAndGroundUrl(rawValue, normalizedRequest);
+        if (result.value != null) {
+          sanitized['url'] = result.value;
+        } else if (result.droppedByGrounding) {
+          droppedByGrounding.add('url');
         }
       } else if (key == 'method') {
         final validMethod = _validateHttpMethod(rawValue);
@@ -96,25 +109,53 @@ class ParamExtractor {
           sanitized['method'] = validMethod;
         }
       } else if (key == 'path') {
-        final validPath = _validateAndGroundPath(rawValue, normalizedRequest);
-        if (validPath != null) {
-          sanitized['path'] = validPath;
+        final result = _validateAndGroundPath(rawValue, normalizedRequest);
+        if (result.value != null) {
+          sanitized['path'] = result.value;
+        } else if (result.droppedByGrounding) {
+          droppedByGrounding.add('path');
         }
       } else {
-        final validGeneric =
+        final result =
             _validateAndGroundGenericString(rawValue, normalizedRequest);
-        if (validGeneric != null) {
-          sanitized[key] = validGeneric;
+        if (result.value != null) {
+          sanitized[key] = result.value;
+        } else if (result.droppedByGrounding) {
+          droppedByGrounding.add(key);
         }
       }
     }
 
-    return Map<String, dynamic>.unmodifiable(sanitized);
+    return (
+      params: Map<String, dynamic>.unmodifiable(sanitized),
+      droppedByGroundingKeys: List<String>.unmodifiable(droppedByGrounding),
+    );
   }
 
-  /// Şablonun izinli anahtarı varsa [client] üzerinden parametre çıkarımı yapar.
-  /// `LlmClient` hata veya zaman aşımı fırlatırsa çökmez ve boş sözlük döner (FR-15).
-  Future<({Map<String, dynamic> params, bool calledLlm})> extractForTemplate({
+  /// Ham model çıktısından izinli, güvenli ve grounded parametreleri ayıklar.
+  /// Bozuk çıktıda asla istisna fırlatmaz; geçerli alan yoksa `{}` döner.
+  Map<String, dynamic> extractFromRaw({
+    required String rawResponse,
+    required String templateKey,
+    required String userRequest,
+    Iterable<String>? restrictToKeys,
+  }) {
+    return extractWithReport(
+      rawResponse: rawResponse,
+      templateKey: templateKey,
+      userRequest: userRequest,
+      restrictToKeys: restrictToKeys,
+    ).params;
+  }
+
+  /// Şablonun izinli anahtarı varsa [client] üzerinden parametre çıkarımı yapar
+  /// ve grounding elenme raporunu da döndürür (Faz 10 c).
+  Future<
+      ({
+        Map<String, dynamic> params,
+        bool calledLlm,
+        List<String> droppedByGroundingKeys,
+      })> extractForTemplateWithReport({
     required LlmClient client,
     required String templateKey,
     required String userRequest,
@@ -131,7 +172,11 @@ class ParamExtractor {
           ];
 
     if (effectiveKeys.isEmpty) {
-      return (params: const <String, dynamic>{}, calledLlm: false);
+      return (
+        params: const <String, dynamic>{},
+        calledLlm: false,
+        droppedByGroundingKeys: const <String>[],
+      );
     }
 
     final prompt = promptBuilder.buildParamExtractionPrompt(
@@ -144,16 +189,45 @@ class ParamExtractor {
 
     try {
       final raw = await client.complete(prompt, maxTokens: 96);
-      final extracted = extractFromRaw(
+      final report = extractWithReport(
         rawResponse: raw,
         templateKey: templateKey,
         userRequest: userRequest,
         restrictToKeys: effectiveKeys,
       );
-      return (params: extracted, calledLlm: true);
+      return (
+        params: report.params,
+        calledLlm: true,
+        droppedByGroundingKeys: report.droppedByGroundingKeys,
+      );
     } catch (_) {
-      return (params: const <String, dynamic>{}, calledLlm: true);
+      return (
+        params: const <String, dynamic>{},
+        calledLlm: true,
+        droppedByGroundingKeys: const <String>[],
+      );
     }
+  }
+
+  /// Şablonun izinli anahtarı varsa [client] üzerinden parametre çıkarımı yapar.
+  /// `LlmClient` hata veya zaman aşımı fırlatırsa çökmez ve boş sözlük döner (FR-15).
+  Future<({Map<String, dynamic> params, bool calledLlm})> extractForTemplate({
+    required LlmClient client,
+    required String templateKey,
+    required String userRequest,
+    AppLang? lang,
+    bool strictRetry = false,
+    Iterable<String>? restrictToKeys,
+  }) async {
+    final report = await extractForTemplateWithReport(
+      client: client,
+      templateKey: templateKey,
+      userRequest: userRequest,
+      lang: lang,
+      strictRetry: strictRetry,
+      restrictToKeys: restrictToKeys,
+    );
+    return (params: report.params, calledLlm: report.calledLlm);
   }
 
   String _normalizeForGrounding(String text) {
@@ -167,39 +241,42 @@ class ParamExtractor {
     return normalizedRequest.contains(normalizedCandidate);
   }
 
-  String? _validateAndGroundUrl(String rawUrl, String normalizedRequest) {
+  ({String? value, bool droppedByGrounding}) _validateAndGroundUrl(
+    String rawUrl,
+    String normalizedRequest,
+  ) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty || trimmed.length > maxUrlLength) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
     if (_anyWhitespace.hasMatch(trimmed)) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
 
     final uri = Uri.tryParse(trimmed);
     if (uri == null) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
 
     final scheme = uri.scheme.toLowerCase();
     if (scheme != 'http' && scheme != 'https') {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
     if (!uri.hasAuthority || uri.host.isEmpty) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
 
     // Kullanıcı bilgisi (user:pass@ veya user@) içeren URL'leri reddet (Faz 9 Madde c)
     if (uri.userInfo.isNotEmpty || _authorityHasAtSign(trimmed)) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
 
     // Grounding: kullanıcı isteğinde birebir geçmeyen uydurma URL atılır (Faz 9 Madde b)
     if (!_isGroundedInRequest(trimmed, normalizedRequest)) {
-      return null;
+      return (value: null, droppedByGrounding: true);
     }
 
-    return trimmed;
+    return (value: trimmed, droppedByGrounding: false);
   }
 
   bool _authorityHasAtSign(String url) {
@@ -225,38 +302,41 @@ class ParamExtractor {
     return upper;
   }
 
-  String? _validateAndGroundPath(String rawPath, String normalizedRequest) {
+  ({String? value, bool droppedByGrounding}) _validateAndGroundPath(
+    String rawPath,
+    String normalizedRequest,
+  ) {
     var clean = rawPath.trim();
     while (clean.startsWith('/')) {
       clean = clean.substring(1).trim();
     }
     if (clean.isEmpty || clean.length > 512) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
     if (_whitespaceOrControl.hasMatch(clean) || clean.contains('://')) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
 
     // Grounding: kullanıcı isteğinde birebir geçmeyen path atılır (Faz 9 Madde b)
     if (!_isGroundedInRequest(clean, normalizedRequest)) {
-      return null;
+      return (value: null, droppedByGrounding: true);
     }
 
-    return clean;
+    return (value: clean, droppedByGrounding: false);
   }
 
-  String? _validateAndGroundGenericString(
+  ({String? value, bool droppedByGrounding}) _validateAndGroundGenericString(
     String rawVal,
     String normalizedRequest,
   ) {
     final trimmed = rawVal.trim();
     if (trimmed.isEmpty || trimmed.length > 512) {
-      return null;
+      return (value: null, droppedByGrounding: false);
     }
     if (!_isGroundedInRequest(trimmed, normalizedRequest)) {
-      return null;
+      return (value: null, droppedByGrounding: true);
     }
-    return trimmed;
+    return (value: trimmed, droppedByGrounding: false);
   }
 
   Map<String, dynamic>? _tryParseJsonObject(String raw) {

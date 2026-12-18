@@ -2,14 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../eval/eval_runner_screen.dart';
 import '../prompt/model_download_screen.dart';
 import '../prompt/prompt_controller.dart';
-import '../wizard/flow_controller.dart';
 import 'settings_controller.dart';
 
 /// Dil (TR/EN), tema (Sistem/Açık/Koyu) ve cihaz içi model yönetimi ekranı (SDD 6.1, FR-12).
-class SettingsScreen extends ConsumerWidget {
+/// Alt kısımdaki sürüm etiketine 5 kez dokunulduğunda gizli geliştirici ölçüm ekranı açılır.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  int _devTapCount = 0;
 
   Future<void> _confirmDeleteModel(
     BuildContext context,
@@ -57,11 +65,20 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  void _onVersionTap() {
+    _devTapCount++;
+    if (_devTapCount >= 5) {
+      _devTapCount = 0;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const EvalRunnerScreen()),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsControllerProvider);
-    final lang = ref.watch(appLangProvider);
-    final controller = ref.read(settingsControllerProvider.notifier);
+    final lang = settings.lang;
     final modelState = ref.watch(localModelStateProvider);
     final descriptor = modelState.descriptor;
     final colorScheme = Theme.of(context).colorScheme;
@@ -96,7 +113,11 @@ class SettingsScreen extends ConsumerWidget {
               ],
               selected: {settings.lang},
               onSelectionChanged: (selection) {
-                controller.setLang(selection.first);
+                if (selection.isNotEmpty) {
+                  ref
+                      .read(settingsControllerProvider.notifier)
+                      .setLang(selection.first);
+                }
               },
             ),
             const SizedBox(height: 28),
@@ -129,7 +150,11 @@ class SettingsScreen extends ConsumerWidget {
               ],
               selected: {settings.themeMode},
               onSelectionChanged: (selection) {
-                controller.setThemeMode(selection.first);
+                if (selection.isNotEmpty) {
+                  ref
+                      .read(settingsControllerProvider.notifier)
+                      .setThemeMode(selection.first);
+                }
               },
             ),
             const SizedBox(height: 28),
@@ -198,6 +223,22 @@ class SettingsScreen extends ConsumerWidget {
                           AppStrings.lookup('prompt.openDownloadButton', lang),
                         ),
                       ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Center(
+              child: GestureDetector(
+                key: const Key('settings_version_footer'),
+                onTap: _onVersionTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    AppStrings.lookup('settings.versionFooter', lang),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
               ),
             ),
           ],

@@ -608,6 +608,68 @@ abstract final class AppStrings {
       AppLang.en:
           '{name} will be removed from this device (frees {size} MB). The question wizard will continue to work.',
     },
+    'settings.versionFooter': {
+      AppLang.tr: 'FlowForge v1.0.0',
+      AppLang.en: 'FlowForge v1.0.0',
+    },
+    'eval.title': {
+      AppLang.tr: 'Geliştirici Ölçüm Aracı (SDD 14.7)',
+      AppLang.en: 'Developer Evaluation Runner (SDD 14.7)',
+    },
+    'eval.subtitle': {
+      AppLang.tr:
+          'Gerçek cihaz içi modelle Koşul A/B/C/D ölçümünü çalıştırır (temperature=0, 3 tekrar) ve CSV paylaşır.',
+      AppLang.en:
+          'Runs Conditions A/B/C/D on the device model (temperature=0, 3 repeats) and shares a CSV report.',
+    },
+    'eval.splitLabel': {
+      AppLang.tr: 'Veri Alt Kümesi',
+      AppLang.en: 'Dataset Split',
+    },
+    'eval.splitDev': {
+      AppLang.tr: 'Geliştirme (30)',
+      AppLang.en: 'Dev (30)',
+    },
+    'eval.splitTest': {
+      AppLang.tr: 'Test (70)',
+      AppLang.en: 'Test (70)',
+    },
+    'eval.splitAll': {
+      AppLang.tr: 'Tümü (100)',
+      AppLang.en: 'All (100)',
+    },
+    'eval.conditionsLabel': {
+      AppLang.tr: 'Koşullar',
+      AppLang.en: 'Conditions',
+    },
+    'eval.startButton': {
+      AppLang.tr: 'Ölçümü Başlat',
+      AppLang.en: 'Start Evaluation',
+    },
+    'eval.cancelButton': {
+      AppLang.tr: 'Ölçümü İptal Et',
+      AppLang.en: 'Cancel Evaluation',
+    },
+    'eval.shareCsvButton': {
+      AppLang.tr: 'CSV Paylaş',
+      AppLang.en: 'Share CSV',
+    },
+    'eval.progressStatus': {
+      AppLang.tr: '{cond} · {done}/{total} · Tekrar {repeat}',
+      AppLang.en: '{cond} · {done}/{total} · Repeat {repeat}',
+    },
+    'eval.completedSummary': {
+      AppLang.tr: 'Tamamlandı: {count} koşu CSV\'ye hazır.',
+      AppLang.en: 'Completed: {count} runs ready for CSV export.',
+    },
+    'eval.cancelledSnack': {
+      AppLang.tr: 'Ölçüm iptal edildi ve model bellekten bırakıldı.',
+      AppLang.en: 'Evaluation cancelled and model unloaded.',
+    },
+    'eval.shareErrorSnack': {
+      AppLang.tr: 'CSV paylaşımı başarısız oldu: {error}',
+      AppLang.en: 'CSV share failed: {error}',
+    },
   };
 
   /// Katalogda tanımlı tüm çeviri anahtarları.

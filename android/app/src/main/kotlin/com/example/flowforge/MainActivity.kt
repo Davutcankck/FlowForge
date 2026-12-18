@@ -1,5 +1,6 @@
 package com.example.flowforge
 
+import android.os.Build
 import android.os.StatFs
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,20 +13,32 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "com.example.flowforge/storage"
         ).setMethodCallHandler { call, result ->
-            if (call.method == "getFreeBytes") {
-                val path = call.argument<String>("path")
-                if (path.isNullOrBlank()) {
-                    result.error("INVALID_PATH", "Path is required", null)
-                } else {
-                    try {
-                        val stat = StatFs(path)
-                        result.success(stat.availableBytes)
-                    } catch (e: Exception) {
-                        result.error("STATFS_ERROR", e.message, null)
+            when (call.method) {
+                "getFreeBytes" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "Path is required", null)
+                    } else {
+                        try {
+                            val stat = StatFs(path)
+                            result.success(stat.availableBytes)
+                        } catch (e: Exception) {
+                            result.error("STATFS_ERROR", e.message, null)
+                        }
                     }
                 }
-            } else {
-                result.notImplemented()
+                "getDeviceInfo" -> {
+                    val model = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+                    val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+                    result.success(
+                        mapOf(
+                            "deviceModel" to model,
+                            "androidSdk" to Build.VERSION.SDK_INT,
+                            "abi" to abi
+                        )
+                    )
+                }
+                else -> result.notImplemented()
             }
         }
     }

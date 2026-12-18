@@ -53,6 +53,7 @@ String mimeTypeForFileName(String fileName) {
   if (lower.endsWith('.drawio') || lower.endsWith('.xml')) {
     return 'application/xml';
   }
+  if (lower.endsWith('.csv')) return 'text/csv';
   return 'text/plain';
 }
 
