@@ -11,6 +11,10 @@ class NodeTemplate {
   final num typeVersion; // TODO(verify-n8n)
   final Map<String, dynamic> defaultParameters;
   final List<String> requiredParameters;
+
+  /// Doğal dil metninden LLM ile çıkarılmasına izin verilen parametre anahtarları.
+  /// TODO(verify-n8n): typeVersion doğrulanana kadar anahtar adları geçici sayılır.
+  final List<String> paramKeys;
   final int outputs;
   final String drawioStyle;
 
@@ -22,6 +26,7 @@ class NodeTemplate {
     required this.typeVersion,
     required this.defaultParameters,
     this.requiredParameters = const [],
+    this.paramKeys = const [],
     required this.outputs,
     required this.drawioStyle,
   });

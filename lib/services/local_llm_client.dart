@@ -30,6 +30,7 @@ abstract interface class LocalInferenceEngine {
 class MediaPipeInferenceEngine implements LocalInferenceEngine {
   static bool _sdkInitialized = false;
   InferenceModel? _activeModel;
+  InferenceModelSession? _activeSession;
 
   @override
   Future<void> loadModel(String modelFilePath) async {
@@ -62,6 +63,7 @@ class MediaPipeInferenceEngine implements LocalInferenceEngine {
       temperature: 0.0,
       topK: 1,
     );
+    _activeSession = session;
     try {
       await session.addQueryChunk(Message(text: prompt, isUser: true));
       final buffer = StringBuffer();
@@ -77,12 +79,25 @@ class MediaPipeInferenceEngine implements LocalInferenceEngine {
       }
       return buffer.toString();
     } finally {
-      await session.close();
+      if (identical(_activeSession, session)) {
+        _activeSession = null;
+      }
+      try {
+        await session.close();
+      } catch (_) {}
     }
   }
 
   @override
   Future<void> unloadModel() async {
+    final session = _activeSession;
+    _activeSession = null;
+    if (session != null) {
+      try {
+        await session.stopGeneration();
+      } catch (_) {}
+    }
+
     final model = _activeModel;
     _activeModel = null;
     if (model != null) {
@@ -92,7 +107,8 @@ class MediaPipeInferenceEngine implements LocalInferenceEngine {
 }
 
 /// Cihaz içi modeli tembel (lazy) yükleyen, yükleme ve çıkarım zaman aşımlarını
-/// ayrı yöneten ve ekran kapanışında bellekten bırakan [LlmClient] (Faz 8 Madde c).
+/// ayrı yöneten, iptal ve ekran kapanışında bellekten bırakan [LlmClient]
+/// (Faz 8 Madde c & Faz 9 İptal/Yeniden Yükleme Güvenliği).
 class LocalLlmClient implements LlmClient {
   LocalLlmClient({
     required this.resolveModelPath,
@@ -107,7 +123,9 @@ class LocalLlmClient implements LlmClient {
   final Duration inferenceTimeout;
 
   bool _isLoaded = false;
+  bool _isLoading = false;
   String? _loadedPath;
+  int _lifecycleEpoch = 0;
 
   bool get isLoaded => _isLoaded;
 
@@ -127,8 +145,14 @@ class LocalLlmClient implements LlmClient {
       await unload();
     }
 
+    final loadEpoch = ++_lifecycleEpoch;
+    _isLoading = true;
     try {
       await _engine.loadModel(path).timeout(loadTimeout);
+      if (loadEpoch != _lifecycleEpoch) {
+        await _safeEngineUnload();
+        throw const LocalLlmException('Model yüklemesi iptal edildi.');
+      }
       _isLoaded = true;
       _loadedPath = path;
     } on TimeoutException {
@@ -143,6 +167,8 @@ class LocalLlmClient implements LlmClient {
     } catch (error) {
       await _safeEngineUnload();
       throw LocalLlmException('Model yüklenemedi: $error');
+    } finally {
+      _isLoading = false;
     }
   }
 
@@ -166,11 +192,13 @@ class LocalLlmClient implements LlmClient {
     }
   }
 
-  /// Modeli bellekten bırakır (PromptScreen kapandığında çağrılır).
+  /// Modeli bellekten bırakır (planlama iptal edildiğinde veya ekran kapandığında çağrılır).
   Future<void> unload() async {
-    if (!_isLoaded) return;
+    final shouldUnloadEngine = _isLoaded || _isLoading;
+    _lifecycleEpoch++;
     _isLoaded = false;
     _loadedPath = null;
+    if (!shouldUnloadEngine) return;
     await _safeEngineUnload();
   }
 

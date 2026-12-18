@@ -13,6 +13,7 @@ const List<NodeTemplate> actionTemplates = [
     typeVersion: 1, // TODO(verify-n8n)
     defaultParameters: {'url': '', 'method': 'GET'},
     requiredParameters: ['url'],
+    paramKeys: ['url', 'method'], // TODO(verify-n8n)
     outputs: 1,
     drawioStyle: _actionStyle,
   ),

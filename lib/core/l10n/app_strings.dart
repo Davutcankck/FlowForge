@@ -499,6 +499,22 @@ abstract final class AppStrings {
       AppLang.en:
           'The on-device model could not finish planning; continuing with the question wizard.',
     },
+    'prompt.planningStepProgress': {
+      AppLang.tr: 'Adım {steps} işleniyor...',
+      AppLang.en: 'Processing step {steps}...',
+    },
+    'prompt.planningParamsProgress': {
+      AppLang.tr: 'Parametreler doğrulanıyor ({steps} adım tamamlandı)...',
+      AppLang.en: 'Verifying parameters ({steps} steps completed)...',
+    },
+    'prompt.cancelPlanningButton': {
+      AppLang.tr: 'İptal',
+      AppLang.en: 'Cancel',
+    },
+    'prompt.planningCancelledSnack': {
+      AppLang.tr: 'Planlama iptal edildi ve model bellekten bırakıldı.',
+      AppLang.en: 'Planning cancelled and model released from memory.',
+    },
     'model.downloadTitle': {
       AppLang.tr: 'Cihaz İçi Dil Modeli İndirme',
       AppLang.en: 'Download On-Device Language Model',

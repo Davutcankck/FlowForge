@@ -13,6 +13,7 @@ const List<NodeTemplate> triggerTemplates = [
     typeVersion: 1, // TODO(verify-n8n)
     defaultParameters: {'path': 'my-hook', 'httpMethod': 'POST'},
     requiredParameters: ['path'],
+    paramKeys: ['path'], // TODO(verify-n8n)
     outputs: 1,
     drawioStyle: _triggerStyle,
   ),

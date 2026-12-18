@@ -12,7 +12,12 @@ FlowForge does **not** bundle any language model weights inside its source repos
 - **File Name:** `Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`
 - **Download URL:** `https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`
 - **Exact Byte Size:** `546,660,344` bytes (`521.3 MB`)
-- **SHA-256 Digest (LFS OID):** `e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`
+- **SHA-256 Digest (`lfs.oid` — Used for Integrity Verification):** `e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`
+  - **Official Source (Provenance):** Retrieved directly from the official Hugging Face model repository Git LFS file metadata (`lfs.oid` / `oid sha256`, `lfs.size: 546660344`) — **not** manually invented or substituted with a Git blob hash:
+    - File metadata page: `https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/blob/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`
+    - Repository tree API: `https://huggingface.co/api/models/litert-community/Qwen2.5-0.5B-Instruct/tree/main`
+  - **Code Parity:** Identical 1-to-1 with `defaultLocalModelDescriptor.sha256` in `lib/services/model_descriptor.dart`.
+- **Git Pointer Blob ID (SHA-1 — Doğrulama İçin Kullanılmaz / NOT Used for File Verification):** `eadc0ed8dffd53363ead0364f509be312cb462bb` *(SHA-1 object ID of the 134-byte Git LFS text pointer in the repository tree; recorded only for repository traceability and never used as a SHA-256 file hash)*.
 - **Access Restriction Check:** `gated: false`, `private: false` (publicly accessible without account or API token)
 - **License:** `Apache-2.0`
 

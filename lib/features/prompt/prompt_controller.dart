@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/ai/flow_planner.dart';
 import '../../core/ai/llm_client.dart';
 import '../../services/local_llm_client.dart';
 import '../../services/model_descriptor.dart';
@@ -100,4 +102,24 @@ final localLlmClientProvider = Provider<LocalLlmClient>((ref) {
 /// (testlerde [FakeLlmClient] ile override edilebilir).
 final activeLlmClientProvider = Provider<LlmClient>((ref) {
   return ref.watch(localLlmClientProvider);
+});
+
+/// `PromptScreen` tarafından kullanılan çalışma zamanı tür kontrolsüz
+/// planlayıcı ayarları (Faz 9 Madde e).
+@immutable
+class PlannerOptions {
+  const PlannerOptions({
+    this.mode = PlannerMode.stepByStep,
+    this.extractParameters = true,
+    this.maxRepairRounds = 2,
+  });
+
+  final PlannerMode mode;
+  final bool extractParameters;
+  final int maxRepairRounds;
+}
+
+/// Varsayılan [PlannerOptions] sağlayıcısı.
+final plannerOptionsProvider = Provider<PlannerOptions>((ref) {
+  return const PlannerOptions();
 });
