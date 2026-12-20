@@ -1,0 +1,21 @@
+{
+  "name": "n8n-nodes-flowforge",
+  "version": "0.1.0",
+  "description": "Custom n8n node for FlowForge workflow validation (V-01..V-07)",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/FlowForgeValidate.node.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/validator.test.ts"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/FlowForgeValidate.node.js"
+    ]
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
