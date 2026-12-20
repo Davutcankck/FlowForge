@@ -64,6 +64,9 @@ dependencies:
   # Streaming SHA-256 verification for downloaded model files (Faz 8)
   crypto: ^3.0.6
 
+  # Encrypted storage for n8n API key and server base URL (Faz 11)
+  flutter_secure_storage: ^11.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

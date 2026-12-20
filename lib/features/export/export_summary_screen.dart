@@ -7,8 +7,10 @@ import '../../core/export/validator.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/workflow_model.dart';
 import '../../services/export_share_service.dart';
+import '../../services/n8n_api_service.dart';
 import '../saved/saved_workflows_controller.dart';
 import '../wizard/flow_controller.dart';
+import 'n8n_api_controller.dart';
 
 /// Doğrulama sonuçlarını, salt-okunur çıktı önizlemesini ve gerçek kaydetme,
 /// dosya paylaşma (.json / .drawio) ve panoya kopyalama aksiyonlarını sunan ekran (FR-08..FR-10).
@@ -44,6 +46,135 @@ class ExportSummaryScreen extends ConsumerWidget {
     );
 
     return proceed == true;
+  }
+
+  Future<void> _sendToN8n(
+    BuildContext context,
+    WidgetRef ref,
+    WorkflowModel model,
+    String n8nJson,
+    List<ValidationIssue> issues,
+    AppLang lang,
+  ) async {
+    final ok = await _confirmIfWarnings(context, issues, lang);
+    if (!ok || !context.mounted) return;
+
+    final store = ref.read(secureStoreProvider);
+    final baseUrl = (await store.readBaseUrl())?.trim() ?? '';
+    final apiKey = (await store.readApiKey())?.trim() ?? '';
+    if (!context.mounted) return;
+
+    if (baseUrl.isEmpty || apiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppStrings.lookup('export.n8nNotConfiguredSnack', lang)),
+        ),
+      );
+      return;
+    }
+
+    final service = ref.read(n8nApiServiceProvider);
+    final idempotencyKey = service.newIdempotencyKey();
+    var result = await service.sendWorkflow(
+      baseUrl: baseUrl,
+      apiKey: apiKey,
+      model: model,
+      idempotencyKey: idempotencyKey,
+    );
+    if (!context.mounted) return;
+
+    if (result.errorKind == N8nApiErrorKind.insecureHttpRejected) {
+      final allowHttp = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text(AppStrings.lookup('export.n8nInsecureHttpTitle', lang)),
+            content: Text(AppStrings.lookup('export.n8nInsecureHttpBody', lang)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(AppStrings.lookup('common.cancel', lang)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(
+                  AppStrings.lookup('export.n8nSendInsecureAnyway', lang),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+      if (allowHttp != true || !context.mounted) return;
+      result = await service.sendWorkflow(
+        baseUrl: baseUrl,
+        apiKey: apiKey,
+        model: model,
+        idempotencyKey: idempotencyKey,
+        allowInsecureHttp: true,
+      );
+      if (!context.mounted) return;
+    }
+
+    if (result.isSuccess) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text(AppStrings.lookup('export.n8nSendSuccessTitle', lang)),
+            content: Text(
+              AppStrings.format(
+                'export.n8nSendSuccessBody',
+                lang,
+                {'id': result.workflowId ?? ''},
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.lookup('common.done', lang)),
+              ),
+            ],
+          );
+        },
+      );
+      return;
+    }
+
+    final errorKey = switch (result.errorKind) {
+      N8nApiErrorKind.unauthorized => 'export.n8nErrorUnauthorized',
+      N8nApiErrorKind.rejectedPayload => 'export.n8nErrorRejected',
+      _ => 'export.n8nErrorNetwork',
+    };
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(AppStrings.lookup('export.n8nSendErrorTitle', lang)),
+          content: Text(AppStrings.lookup(errorKey, lang)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(AppStrings.lookup('common.cancel', lang)),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _copyJson(
+                  context,
+                  ref,
+                  n8nJson,
+                  issues,
+                  lang,
+                  skipWarningCheck: true,
+                );
+              },
+              child: Text(AppStrings.lookup('export.fallbackCopyJson', lang)),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _copyJson(
@@ -297,6 +428,21 @@ class ExportSummaryScreen extends ConsumerWidget {
                   label: Text(AppStrings.lookup('export.copyClipboard', lang)),
                   onPressed: canExport
                       ? () => _copyJson(context, ref, n8nJson!, issues, lang)
+                      : null,
+                ),
+                FilledButton.tonalIcon(
+                  key: const Key('send_to_n8n_button'),
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                  label: Text(AppStrings.lookup('export.sendToN8nButton', lang)),
+                  onPressed: canExport
+                      ? () => _sendToN8n(
+                            context,
+                            ref,
+                            model,
+                            n8nJson!,
+                            issues,
+                            lang,
+                          )
                       : null,
                 ),
               ],

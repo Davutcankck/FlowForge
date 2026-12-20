@@ -18,6 +18,10 @@ abstract final class AppStrings {
       AppLang.tr: 'İptal',
       AppLang.en: 'Cancel',
     },
+    'common.done': {
+      AppLang.tr: 'Tamam',
+      AppLang.en: 'Done',
+    },
     'common.save': {
       AppLang.tr: 'Kaydet',
       AppLang.en: 'Save',
@@ -669,6 +673,94 @@ abstract final class AppStrings {
     'eval.shareErrorSnack': {
       AppLang.tr: 'CSV paylaşımı başarısız oldu: {error}',
       AppLang.en: 'CSV share failed: {error}',
+    },
+    'settings.n8nSectionTitle': {
+      AppLang.tr: 'n8n Sunucu Bağlantısı',
+      AppLang.en: 'n8n Server Connection',
+    },
+    'settings.n8nUrlLabel': {
+      AppLang.tr: 'n8n Taban Adresi',
+      AppLang.en: 'n8n Base URL',
+    },
+    'settings.n8nUrlHint': {
+      AppLang.tr: 'https://sunucunuz/api/v1',
+      AppLang.en: 'https://your-server/api/v1',
+    },
+    'settings.n8nApiKeyLabel': {
+      AppLang.tr: 'n8n API Anahtarı',
+      AppLang.en: 'n8n API Key',
+    },
+    'settings.n8nSecurityNote': {
+      AppLang.tr:
+          'API anahtarınız yalnızca cihazın şifreli deposunda saklanır; Hive, log veya dosyalara yazılmaz.',
+      AppLang.en:
+          'Your API key is stored only in encrypted device storage and never written to Hive, logs, or files.',
+    },
+    'settings.n8nSavedSnack': {
+      AppLang.tr: 'n8n bağlantı bilgileri şifreli depoya kaydedildi.',
+      AppLang.en: 'n8n connection settings saved securely.',
+    },
+    'settings.n8nClearedSnack': {
+      AppLang.tr: 'n8n bağlantı bilgileri temizlendi.',
+      AppLang.en: 'n8n connection settings cleared.',
+    },
+    'settings.n8nClearButton': {
+      AppLang.tr: 'Temizle',
+      AppLang.en: 'Clear',
+    },
+    'export.sendToN8nButton': {
+      AppLang.tr: 'n8n\'e Gönder',
+      AppLang.en: 'Send to n8n',
+    },
+    'export.n8nNotConfiguredSnack': {
+      AppLang.tr: 'Önce Ayarlar ekranından n8n adresi ve API anahtarını girin.',
+      AppLang.en: 'Configure n8n base URL and API key in Settings first.',
+    },
+    'export.n8nSendSuccessTitle': {
+      AppLang.tr: 'n8n\'e Gönderildi',
+      AppLang.en: 'Sent to n8n',
+    },
+    'export.n8nSendSuccessBody': {
+      AppLang.tr:
+          'Akış pasif olarak oluşturuldu (ID: {id}). Gmail, Telegram ve Google Sheets kimlik bilgilerini n8n içinde tanımlamayı unutmayın.',
+      AppLang.en:
+          'Workflow created as inactive (ID: {id}). Remember to attach Gmail, Telegram, and Google Sheets credentials inside n8n.',
+    },
+    'export.n8nSendErrorTitle': {
+      AppLang.tr: 'n8n Gönderimi Başarısız',
+      AppLang.en: 'n8n Upload Failed',
+    },
+    'export.n8nErrorUnauthorized': {
+      AppLang.tr:
+          'API anahtarı geçersiz veya yetkisiz (401/403). İsterseniz JSON dosyasını paylaşabilir veya panoya kopyalayabilirsiniz.',
+      AppLang.en:
+          'API key is invalid or unauthorized (401/403). You can share the JSON file or copy it to the clipboard instead.',
+    },
+    'export.n8nErrorRejected': {
+      AppLang.tr:
+          'n8n sunucusu akış gövdesini reddetti (400/422). Dosya paylaşımı veya pano kopyalama alternatifini kullanabilirsiniz.',
+      AppLang.en:
+          'The n8n server rejected the workflow payload (400/422). You can share or copy the JSON instead.',
+    },
+    'export.n8nErrorNetwork': {
+      AppLang.tr:
+          'n8n sunucusuna ulaşılamadı veya zaman aşımı oluştu. Dosya paylaşımı veya pano kopyalama alternatifini kullanabilirsiniz.',
+      AppLang.en:
+          'Could not reach the n8n server or the request timed out. You can share or copy the JSON instead.',
+    },
+    'export.n8nInsecureHttpTitle': {
+      AppLang.tr: 'Güvensiz HTTP Adresi',
+      AppLang.en: 'Insecure HTTP Address',
+    },
+    'export.n8nInsecureHttpBody': {
+      AppLang.tr:
+          'Girilen n8n adresi HTTPS değil. API anahtarı şifresiz gönderileceği için yalnızca güvendiğiniz yerel ağda onaylayın.',
+      AppLang.en:
+          'The configured n8n address uses plain HTTP. Approve only on a trusted local network.',
+    },
+    'export.n8nSendInsecureAnyway': {
+      AppLang.tr: 'Yine de HTTP ile Gönder',
+      AppLang.en: 'Send over HTTP anyway',
     },
   };
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../eval/eval_runner_screen.dart';
+import '../export/n8n_api_controller.dart';
 import '../prompt/model_download_screen.dart';
 import '../prompt/prompt_controller.dart';
 import 'settings_controller.dart';
@@ -18,6 +19,52 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _devTapCount = 0;
+  final TextEditingController _n8nUrlController = TextEditingController();
+  final TextEditingController _n8nApiKeyController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_loadN8nSettings);
+  }
+
+  Future<void> _loadN8nSettings() async {
+    final store = ref.read(secureStoreProvider);
+    final url = await store.readBaseUrl();
+    final key = await store.readApiKey();
+    if (!mounted) return;
+    if (url != null) _n8nUrlController.text = url;
+    if (key != null) _n8nApiKeyController.text = key;
+  }
+
+  Future<void> _saveN8nSettings(AppLang lang) async {
+    final store = ref.read(secureStoreProvider);
+    await store.writeBaseUrl(_n8nUrlController.text.trim());
+    await store.writeApiKey(_n8nApiKeyController.text.trim());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.lookup('settings.n8nSavedSnack', lang))),
+    );
+  }
+
+  Future<void> _clearN8nSettings(AppLang lang) async {
+    await ref.read(secureStoreProvider).clearAll();
+    _n8nUrlController.clear();
+    _n8nApiKeyController.clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppStrings.lookup('settings.n8nClearedSnack', lang)),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _n8nUrlController.dispose();
+    _n8nApiKeyController.dispose();
+    super.dispose();
+  }
 
   Future<void> _confirmDeleteModel(
     BuildContext context,
@@ -224,6 +271,63 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
               ),
+            ),
+            const SizedBox(height: 28),
+            Text(
+              AppStrings.lookup('settings.n8nSectionTitle', lang),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('settings_n8n_url_field'),
+              controller: _n8nUrlController,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: AppStrings.lookup('settings.n8nUrlLabel', lang),
+                hintText: AppStrings.lookup('settings.n8nUrlHint', lang),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('settings_n8n_api_key_field'),
+              controller: _n8nApiKeyController,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: AppStrings.lookup('settings.n8nApiKeyLabel', lang),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              AppStrings.lookup('settings.n8nSecurityNote', lang),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('settings_save_n8n_button'),
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: Text(AppStrings.lookup('common.save', lang)),
+                    onPressed: () => _saveN8nSettings(lang),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  key: const Key('settings_clear_n8n_button'),
+                  onPressed: () => _clearN8nSettings(lang),
+                  child: Text(AppStrings.lookup('settings.n8nClearButton', lang)),
+                ),
+              ],
             ),
             const SizedBox(height: 32),
             Center(
